@@ -23,7 +23,8 @@ def _banco():
         CREATE TABLE pluggy_faturas (conta_id TEXT, fatura_id TEXT, competencia TEXT);
         CREATE TABLE pluggy_ciclos (conta_id TEXT, inicio TEXT, fim TEXT,
             competencia TEXT, fatura_id TEXT, origem TEXT);
-        CREATE TABLE pluggy_cartao_previsao (conta_id TEXT, acertos INTEGER, amostras INTEGER);
+        CREATE TABLE pluggy_cartao_previsao (conta_id TEXT, acertos INTEGER, amostras INTEGER,
+            vencimento TEXT NOT NULL DEFAULT '');
     """)
     # Ciclos: fecha dia 30; a competencia e o mes do vencimento (seguinte).
     ciclos_ = [("2026-09-30", "2026-10-30", "2026-11", "fatura"),
@@ -33,7 +34,7 @@ def _banco():
                ("2027-01-30", "2027-02-28", "2027-03", "projetado")]
     conn.executemany("INSERT INTO pluggy_ciclos VALUES (?,?,?,?,'',?)",
                      [(CONTA, *c) for c in ciclos_])
-    conn.execute("INSERT INTO pluggy_cartao_previsao VALUES (?, 100, 100)", (CONTA,))
+    conn.execute("INSERT INTO pluggy_cartao_previsao VALUES (?, 100, 100, '')", (CONTA,))
     return conn
 
 
@@ -80,6 +81,38 @@ class CompetenciaFaturaTests(unittest.TestCase):
         # Parcela 2/2 sem a 1 no mesmo dia: a data e a da compra original.
         _tx(self.conn, "s", "2026-09-20", "LOJA", "2026-11", 2, 2)
         self.assertEqual(_comp(self.conn, "s"), "2026-12")
+
+
+class PrevisaoNoVencimentoTests(unittest.TestCase):
+    """O conector passou a mandar o mes do VENCIMENTO a partir de uma data."""
+
+    def setUp(self):
+        self.conn = _banco()
+        self.conn.execute("UPDATE pluggy_cartao_previsao SET vencimento = '2026-11-07'")
+
+    def test_compra_no_dia_do_fechamento(self):
+        # 30/11, previsao jan (vencimento): fatura de jan, nao fev.
+        _tx(self.conn, "w", "2026-11-30", "ACADEMIA", "2027-01")
+        self.assertEqual(_comp(self.conn, "w"), "2027-01")
+
+    def test_parcelas_juntas_perto_do_fechamento(self):
+        # 1/4 em 27/11 (prev dez) e 2..4 no mesmo dia com prev jan..mar.
+        prev = {1: "2026-12", 2: "2027-01", 3: "2027-02", 4: "2027-03"}
+        for n in range(1, 5):
+            _tx(self.conn, f"m{n}", "2026-11-27", "MAQUINA", prev[n], n, 4)
+        self.assertEqual([_comp(self.conn, f"m{n}") for n in range(1, 5)],
+                         ["2026-12", "2027-01", "2027-02", "2027-03"])
+
+    def test_antes_da_troca_segue_a_leitura_antiga(self):
+        # Compra anterior a troca, perto do fechamento: previsao = fechamento.
+        _tx(self.conn, "v", "2026-10-28", "POSTO", "2026-10")
+        self.assertEqual(_comp(self.conn, "v"), "2026-11")
+
+    def test_previsao_sem_sentido_no_padrao_novo_cai_na_antiga(self):
+        # Parcela sozinha de 09/11 com previsao nov: a fatura de nov ja tinha
+        # fechado (30/10), entao vale a leitura antiga (fecha em nov -> dez).
+        _tx(self.conn, "x", "2026-11-09", "LOJA", "2026-11", 4, 4)
+        self.assertEqual(_comp(self.conn, "x"), "2026-12")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "financeiro": {
+      "command": "python",
+      "args": ["mcp_financeiro.py"]
+    }
+  }
+}

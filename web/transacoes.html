@@ -1282,10 +1282,8 @@ function abrirModalCategoria(nomeSugerido = "") {
   document.getElementById("catErro").textContent = "";
 
   // Só categorias pai podem receber filhos: a hierarquia tem dois níveis.
-  document.getElementById("catPai").innerHTML =
-    ['<option value="">Nenhuma (categoria principal)</option>']
-      .concat(CATEGORIAS.filter(c => !c.paiId).map(c =>
-        `<option value="${esc(c.id)}">${esc(c.nome)}</option>`)).join("");
+  seletorCategoria(document.getElementById("catPai"), CATEGORIAS.filter(c => !c.paiId),
+    { vazio: "Nenhuma (categoria principal)" });
 
   atualizarDisponibilidadeEmoji();
   m.hidden = false;
@@ -1359,10 +1357,7 @@ function abrirModalEdicao(tx) {
 
   // Categoria pai vira título de grupo (também escolhível); subcategorias
   // recuadas embaixo. A lista tem busca (selectComBusca, app.js).
-  document.getElementById("eCategoria").innerHTML = CATEGORIAS.map(c =>
-    `<option value="${esc(c.id)}" ${c.paiId ? "" : 'data-grupo="1"'}>${esc(emojiTexto(c))}${esc(c.nome)}</option>`).join("");
-  selectComBusca(document.getElementById("eCategoria"), { placeholder: "Buscar categoria…" });
-  document.getElementById("eCategoria").value = tx.categoria.id;
+  seletorCategoria(document.getElementById("eCategoria"), CATEGORIAS, { vazio: null, valor: tx.categoria.id });
   document.getElementById("editarRestaurar").hidden = !tx.editadaManualmente;
   document.getElementById("modalEditar").hidden = false;
   document.getElementById("eDescricao").focus();

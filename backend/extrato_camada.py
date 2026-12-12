@@ -707,7 +707,7 @@ def _calcular_assinatura_extrato(conn: sqlite3.Connection) -> str:
         "FROM pluggy_faturas ORDER BY conta_id, fatura_id",
         "SELECT conta_id, inicio, fim, competencia, fatura_id, origem "
         "FROM pluggy_ciclos ORDER BY conta_id, inicio",
-        "SELECT conta_id, acertos, amostras FROM pluggy_cartao_previsao "
+        "SELECT conta_id, acertos, amostras, vencimento FROM pluggy_cartao_previsao "
         "ORDER BY conta_id",
     )
     digest = hashlib.sha256()

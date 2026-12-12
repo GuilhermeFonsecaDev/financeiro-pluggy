@@ -465,9 +465,18 @@ def _completar_faturas_abertas_e_parcelas(
                 "WHERE a.transacao_id = t.transacao_id)"
                 if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'extrato_ajustes'").fetchone()
                 else "NULL")
+    # Nome que a pessoa deu a uma parcela (editar transação): as parcelas
+    # projetadas da mesma compra herdam, senão a 2/3 e a 3/3 continuavam com o
+    # texto cru do banco depois de renomear a 1/3.
+    nome_manual = ("(SELECT a.descricao_manual FROM extrato_ajustes a "
+                   "WHERE a.transacao_id = t.transacao_id)"
+                   if ignorada != "NULL" else "NULL")
+    renomeada: dict[tuple[Any, ...], tuple[int, str]] = {}
     # Em que meses cada COMPRA ja tem parcela de verdade. Projetar uma
     # parcela num mes que ja a contem duplicaria parte da fatura.
     meses_reais: dict[tuple[Any, ...], set[int]] = {}
+    # Números de parcela que já existem de verdade, por compra.
+    numeros_reais: dict[tuple[Any, ...], set[int]] = {}
     for linha in conn.execute(
         f"""
         SELECT
@@ -486,7 +495,8 @@ def _completar_faturas_abertas_e_parcelas(
               AND f.fatura_id = t.fatura_id) AS competencia_fatura,
           -- Parcela marcada "fora dos cálculos" (compra estornada, por
           -- exemplo): as seguintes também não devem ser projetadas.
-          {ignorada} AS calculo_override
+          {ignorada} AS calculo_override,
+          {nome_manual} AS descricao_manual
         FROM pluggy_transacoes t
         WHERE t.conta_id IN ({marcadores})
           AND t.tipo = 'DEBIT'
@@ -499,17 +509,34 @@ def _completar_faturas_abertas_e_parcelas(
         ids_cartoes,
     ):
         chave = chave_compra(linha)
+        if (linha["descricao_manual"] or "").strip():
+            # Vale o nome da parcela renomeada mais recente.
+            numero = int(linha["parcela_numero"])
+            if numero >= renomeada.get(chave, (-1, ""))[0]:
+                renomeada[chave] = (numero, linha["descricao_manual"].strip())
         real = _mes_serial(
             linha["competencia_fatura"] or linha["competencia_ciclo"] or ""
         )
         if real is not None:
             meses_reais.setdefault(chave, set()).add(real)
+        numeros_reais.setdefault(chave, set()).add(int(linha["parcela_numero"]))
         anterior = series.get(chave)
         ordem = (int(linha["parcela_numero"]), linha["data"])
         if anterior is None or ordem > (
             int(anterior["parcela_numero"]), anterior["data"]
         ):
             series[chave] = linha
+
+    # A chave arredonda o valor ao inteiro; parcelas de 205,50 e 205,49 da
+    # MESMA compra caem em chaves vizinhas (206 e 205) e a 1/3 projetava a 2/3
+    # e a 3/3 por cima das reais. Irmãs = mesma compra a menos de R$ 1 no
+    # valor arredondado; o que existe nelas conta como já lançado.
+    por_base: dict[tuple[Any, ...], list[tuple[Any, ...]]] = {}
+    for chave in numeros_reais:
+        por_base.setdefault(chave[:5], []).append(chave)
+
+    def irmas(chave: tuple[Any, ...]) -> list[tuple[Any, ...]]:
+        return [k for k in por_base.get(chave[:5], []) if abs(k[5] - chave[5]) <= 1]
 
     for linha in series.values():
         atual = int(linha["parcela_numero"])
@@ -537,7 +564,8 @@ def _completar_faturas_abertas_e_parcelas(
         # compra e o anterior ainda nao fechou na API) isso apagava as
         # parcelas do ciclo mais novo -- a fatura de outubro aparecia so com
         # as compras dos primeiros dias, sem nenhuma parcela.
-        ja_lancados = meses_reais.get(chave_compra(linha), set())
+        ja_lancados = set().union(*(meses_reais.get(k, set()) for k in irmas(chave_compra(linha))))
+        numeros_lancados = set().union(*(numeros_reais.get(k, set()) for k in irmas(chave_compra(linha))))
         # Projecao e previsao, nao historico: mes cuja fatura o banco ja
         # emitiu nao recebe parcela projetada. Sem este piso, cartao com
         # historico incompleto (conector que parou de entregar as parcelas de
@@ -545,7 +573,8 @@ def _completar_faturas_abertas_e_parcelas(
         primeiro_projetavel = ultimo_fechamento.get(conta_id, 0) + 1
         for deslocamento in range(1, total - atual + 1):
             mes_previsto = mes_base + deslocamento
-            if mes_previsto in ja_lancados or mes_previsto < primeiro_projetavel:
+            if (mes_previsto in ja_lancados or mes_previsto < primeiro_projetavel
+                    or atual + deslocamento in numeros_lancados):
                 continue
             ano_previsto, numero_mes = _ano_mes(mes_previsto)
             anos_projetados.add(ano_previsto)
@@ -571,7 +600,8 @@ def _completar_faturas_abertas_e_parcelas(
 
             descricao_exibicao = re.sub(
                 r"\s+", " ",
-                re.sub(r"\d+\s*/\s*\d+", "", str(linha["descricao"] or "")),
+                re.sub(r"\d+\s*/\s*\d+", "",
+                       renomeada.get(chave_compra(linha), (0, ""))[1] or str(linha["descricao"] or "")),
             ).strip()
             itens[conta_id].append({
                 "mes": numero_mes,

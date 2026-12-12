@@ -613,10 +613,7 @@ function guardarUrl() {
     CATEGORIAS = (await pedir("/extrato/categorias")).categorias || [];
     // O mesmo seletor da edição de transação: lista com busca, pai como
     // título de grupo (também escolhível) e subcategorias com o emoji.
-    el("fCategoria").innerHTML = ['<option value="">Não alterar a categoria</option>']
-      .concat(CATEGORIAS.map(c =>
-        `<option value="${esc(c.id)}" ${c.paiId ? "" : 'data-grupo="1"'}>${esc(emojiTexto(c))}${esc(c.nome)}</option>`)).join("");
-    selectComBusca(el("fCategoria"), { placeholder: "Buscar categoria…" });
+    seletorCategoria(el("fCategoria"), CATEGORIAS, { vazio: "Não alterar a categoria" });
     await recarregar();
 
     // Veio do menu de ações de uma transação: abre o cadastro já preenchido.

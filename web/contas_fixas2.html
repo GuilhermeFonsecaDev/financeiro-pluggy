@@ -1188,9 +1188,7 @@ function abrirModal(item = null) {
   el("fForma").innerHTML = opcoesForma(item?.formaPadraoReferencia ?? item?.formaPadrao ?? "",
                                        { auto: "Automático" });
   pintarTagForm(); pintarFormasForm();
-  el("fCategoria").innerHTML = ['<option value="">Escolher</option>']
-    .concat(CATEGORIAS.map(c =>
-      `<option value="${esc(c.id)}" ${c.id === item?.categoria?.id ? "selected" : ""}>${c.paiId ? "    " : ""}${esc(c.nome)}</option>`)).join("");
+  seletorCategoria(el("fCategoria"), CATEGORIAS, { valor: item?.categoria?.id || "" });
   // Contas bancárias por banco (as do mesmo banco se somam); cartões como
   // antes. Cadastro antigo que apontava para uma conta mostra o banco dela.
   const bancos = BANCOS.map(b => ({ ...b, tipo: "conta" }));
@@ -1776,6 +1774,7 @@ function abrirEditorRecorrencia(chave = null) {
   for (const termo of s?.termos?.length ? s.termos : [""]) criarLinhaTermoRec(termo);
   el("sCategoria").innerHTML = '<option value="">Nenhuma</option>'
     + REC_CATEGORIAS.map(c => `<option value="${esc(String(c.id))}">${esc(c.caminho)}</option>`).join("");
+  selectComBusca(el("sCategoria"), { placeholder: "Buscar categoria…" });
   el("sCategoria").value = s?.categoriaId || "";
   el("sCriterio").value = s?.categoriaId ? "categoria" : "extrato";
   el("sJanela").value = String(s?.janelaMedia || 3);

@@ -864,3 +864,9 @@ html.primeira-pintura .v-bl > .v-f { transform-origin: left center; animation: m
 .cond-add:hover { background: none; text-decoration: underline; }
 .cond-k, .regra-cond b.cond-k { color: var(--azul); font-size: 11.5px; font-weight: 700; }
 .cond-t { font-family: ui-monospace, Consolas, monospace; color: var(--text); }
+
+/* Ícone da categoria no seletor com busca. */
+.sb-ic { display: inline-grid; place-items: center; width: 16px; margin-right: 8px; flex: none; vertical-align: -2px; }
+.sb-botao { justify-content: flex-start; }
+.sb-botao .sb-txt { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.sb-grupo .sb-ic { opacity: 1; }

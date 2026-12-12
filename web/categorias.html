@@ -215,6 +215,8 @@
       </div>
       <button class="icone" id="listaCatFechar" aria-label="Fechar">×</button>
     </div>
+    <input id="listaCatBusca" type="search" placeholder="Buscar categoria ou subcategoria" autocomplete="off"
+           aria-label="Buscar categoria" style="width:100%;margin:0 0 12px" />
     <div class="cat-lista" id="listaCategorias"></div>
     <p class="estado erro" id="listaCatErro" style="margin:10px 0 0"></p>
     <div class="modal-rodape">
@@ -512,14 +514,26 @@ function renderListaCategorias() {
     if (!cat.paiId || !grupos.length) grupos.push([cat]);
     else grupos[grupos.length - 1].push(cat);
   }
-  alvo.innerHTML = grupos
+  // Busca sem acento: a mãe que casa traz o grupo inteiro; uma filha que
+  // casa aparece com a mãe acima, para não perder o contexto.
+  const semAcento = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const q = semAcento(document.getElementById("listaCatBusca")?.value.trim());
+  const filtrados = !q ? grupos : grupos.map(g => semAcento(g[0].nome).includes(q) ? g
+    : (g.slice(1).some(c => semAcento(c.nome).includes(q)) ? [g[0], ...g.slice(1).filter(c => semAcento(c.nome).includes(q))] : null))
+    .filter(Boolean);
+  if (!filtrados.length) { alvo.innerHTML = '<div class="cat-lista-vazia">Nenhuma categoria com esse nome.</div>'; return; }
+  alvo.innerHTML = filtrados
     .map(grupo => `<div class="cat-lista-grupo">${grupo.map(linhaListaCat).join("")}</div>`)
     .join("");
 }
 
 function abrirListaCategorias() {
+  const busca = document.getElementById("listaCatBusca");
+  busca.value = "";
+  if (!busca.dataset.ligado) { busca.dataset.ligado = "1"; busca.addEventListener("input", renderListaCategorias); }
   renderListaCategorias();
   document.getElementById("modalListaCat").hidden = false;
+  setTimeout(() => busca.focus(), 0);
 }
 
 function fecharListaCategorias() {
@@ -605,10 +619,8 @@ function abrirModalCat(cat = null, origemLista = false) {
   // Só categorias pai podem receber filhos (a hierarquia tem dois níveis), e
   // uma categoria não pode ser pai dela mesma.
   const pais = CATEGORIAS.filter(c => !c.paiId && c.id !== cat?.id);
-  document.getElementById("catPai").innerHTML =
-    ['<option value="">Nenhuma (categoria principal)</option>']
-      .concat(pais.map(c =>
-        `<option value="${esc(c.id)}" ${c.id === cat?.paiId ? "selected" : ""}>${esc(c.nome)}</option>`)).join("");
+  seletorCategoria(document.getElementById("catPai"), pais,
+    { vazio: "Nenhuma (categoria principal)", valor: cat?.paiId || "" });
 
   atualizarDisponibilidadeEmoji();
 

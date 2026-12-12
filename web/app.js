@@ -611,7 +611,8 @@ function montarAlternador(grupo, atual, alvo = document.getElementById("alternad
  *
  * Opções com data-grupo="1" viram títulos de grupo (não selecionáveis se
  * data-escolhivel="0"); as demais ficam recuadas embaixo do último título. */
-function selectComBusca(select, { placeholder = "Buscar…" } = {}) {
+function selectComBusca(select, { placeholder = "Buscar…", iconeDe = null } = {}) {
+  if (select && iconeDe) select._iconeDe = iconeDe;
   if (!select || select.dataset.comBusca) return;
   select.dataset.comBusca = "1";
   select.style.display = "none";
@@ -630,9 +631,11 @@ function selectComBusca(select, { placeholder = "Buscar…" } = {}) {
   const busca = pop.querySelector(".sb-busca"), lista = pop.querySelector(".sb-lista");
   let ativo = -1;
 
+  // Ícone opcional por valor (categorias): no botão e em cada item.
+  const ic = v => { const h = select._iconeDe?.(v); return h ? `<span class="sb-ic">${h}</span>` : ""; };
   const rotulo = () => {
     const o = select.options[select.selectedIndex];
-    botao.textContent = o ? o.textContent.trim() : "—";
+    botao.innerHTML = o ? `${ic(o.value)}<span class="sb-txt">${esc(o.textContent.trim())}</span>` : "—";
   };
   const semAcento = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const desenhar = () => {
@@ -652,10 +655,10 @@ function selectComBusca(select, { placeholder = "Buscar…" } = {}) {
       if (b.titulo) {
         const escolhivel = b.titulo.o.dataset.escolhivel !== "0";
         html += `<div class="sb-grupo ${escolhivel ? "sb-item" : ""}" ${escolhivel ? `role="option" data-v="${esc(b.titulo.o.value)}"` : ""}
-          aria-selected="${b.titulo.o.value === select.value}">${esc(b.titulo.o.textContent.trim())}</div>`;
+          aria-selected="${b.titulo.o.value === select.value}">${ic(b.titulo.o.value)}${esc(b.titulo.o.textContent.trim())}</div>`;
         if (escolhivel) visiveis++;
       }
-      html += filhos.map(f => `<div class="sb-item sb-filho" role="option" data-v="${esc(f.o.value)}" aria-selected="${f.o.value === select.value}">${esc(f.o.textContent.trim())}</div>`).join("");
+      html += filhos.map(f => `<div class="sb-item sb-filho" role="option" data-v="${esc(f.o.value)}" aria-selected="${f.o.value === select.value}">${ic(f.o.value)}${esc(f.o.textContent.trim())}</div>`).join("");
       visiveis += filhos.length;
     }
     lista.innerHTML = html || `<div class="sb-vazio">Nada encontrado.</div>`;
@@ -934,7 +937,53 @@ const ICONES_CATEGORIA = {
   pontos: "<circle cx=\"6\" cy=\"12\" r=\"1.1\"/><circle cx=\"12\" cy=\"12\" r=\"1.1\"/><circle cx=\"18\" cy=\"12\" r=\"1.1\"/>",
   chave: "<circle cx=\"8\" cy=\"15\" r=\"4\"/><path d=\"M11 12l9-9M17 6l3 3M14 9l2 2\"/>",
   predio: "<rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"1\"/><path d=\"M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M11 21v-3h2v3\"/>",
-  panela: "<path d=\"M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z\"/><path d=\"M2 10h2M20 10h2M9 6.5c0-1 1-1.3 1-2.3M14 6.5c0-1 1-1.3 1-2.3\"/>"
+  panela: "<path d=\"M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z\"/><path d=\"M2 10h2M20 10h2M9 6.5c0-1 1-1.3 1-2.3M14 6.5c0-1 1-1.3 1-2.3\"/>",
+  cafe: "<path d=\"M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z\"/><path d=\"M16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M12 3v3\"/>",
+  cerveja: "<path d=\"M6 8h9v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z\"/><path d=\"M15 11h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2M6 8a2.5 2.5 0 0 1 2-4 3 3 0 0 1 5 0 2.5 2.5 0 0 1 2 4M9.5 12v5M12 12v5\"/>",
+  pizza: "<path d=\"M12 3 3 19a17 17 0 0 0 18 0z\"/><path d=\"M5.5 15a13 13 0 0 0 13 0\"/><circle cx=\"12\" cy=\"11\" r=\"1\"/><circle cx=\"10\" cy=\"15\" r=\"1\"/><circle cx=\"14\" cy=\"15.5\" r=\"1\"/>",
+  pao: "<path d=\"M5 10a4 4 0 0 1 3-7h8a4 4 0 0 1 3 7v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z\"/><path d=\"M9 10v6M15 10v6\"/>",
+  bolo: "<path d=\"M4 21h16M5 21v-7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7M5 16c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 5 0M12 12V8M12 5.5v.01\"/>",
+  maca: "<path d=\"M12 7c-2-1.5-7-1.5-7 4 0 4 3 9 5 9 1 0 1.5-.5 2-.5s1 .5 2 .5c2 0 5-5 5-9 0-5.5-5-5.5-7-4z\"/><path d=\"M12 7c0-2 1-3.5 3-4\"/>",
+  bicicleta: "<circle cx=\"5.5\" cy=\"16.5\" r=\"3.5\"/><circle cx=\"18.5\" cy=\"16.5\" r=\"3.5\"/><path d=\"M5.5 16.5 9 9h6l3.5 7.5M9 9l3 7.5H5.5M14 6h2.5L15 9\"/>",
+  moto: "<circle cx=\"5.5\" cy=\"16.5\" r=\"3\"/><circle cx=\"18.5\" cy=\"16.5\" r=\"3\"/><path d=\"M8.5 16.5h5l3-6h-4L10 13H5.5M14 7h2.5l2 9.5\"/>",
+  metro: "<rect x=\"5\" y=\"3\" width=\"14\" height=\"14\" rx=\"3\"/><path d=\"M5 11h14M8.5 14h.01M15.5 14h.01M8 21l2-4M16 21l-2-4\"/>",
+  lampada: "<path d=\"M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z\"/>",
+  gota: "<path d=\"M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z\"/>",
+  chama: "<path d=\"M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .5 2 1.5 3 2.5 3 0-3-1-5 0-8z\"/>",
+  wifi: "<path d=\"M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0M12 19.5v.01\"/>",
+  telefone: "<path d=\"M5 3h3.5l1.5 5-2.5 1.5a11 11 0 0 0 5 5L14 12l5 1.5V17a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z\"/>",
+  tv: "<rect x=\"3\" y=\"6\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M8 21h8M9 2l3 4 3-4\"/>",
+  sofa: "<path d=\"M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3zM5 18v2M19 18v2\"/>",
+  cama: "<path d=\"M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6\"/><circle cx=\"7\" cy=\"11.5\" r=\"1.5\"/>",
+  planta: "<path d=\"M12 21v-9M12 12c0-4 3-6 7-6 0 4-3 6-7 6zM12 15c0-3-2.5-5-6-5 0 3 2.5 5 6 5zM7 21h10\"/>",
+  martelo: "<path d=\"M15.5 4.5l4 4-3 3-4-4zM12.5 7.5 4 16a2 2 0 0 0 3 3l8.5-8.5\"/>",
+  lavanderia: "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"2\"/><circle cx=\"12\" cy=\"13\" r=\"4.5\"/><path d=\"M7.5 6.5h.01M10.5 6.5h3\"/>",
+  dente: "<path d=\"M7 3c-2 0-3.5 1.5-3.5 4 0 3 1.5 4 2 7s1 7 2.5 7 1.5-5 4-5 2.5 5 4 5 2-4 2.5-7 2-4 2-7c0-2.5-1.5-4-3.5-4-2 0-3 1-5 1S9 3 7 3z\"/>",
+  estetoscopio: "<path d=\"M6 3v6a4 4 0 0 0 8 0V3M10 13v2a5 5 0 0 0 10 0v-2\"/><circle cx=\"20\" cy=\"11\" r=\"2\"/>",
+  hospital: "<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"3\"/><path d=\"M12 8v8M8 12h8\"/>",
+  olho: "<path d=\"M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
+  oculos: "<circle cx=\"6.5\" cy=\"14.5\" r=\"3.5\"/><circle cx=\"17.5\" cy=\"14.5\" r=\"3.5\"/><path d=\"M10 14.5h4M3 14l2-7h2M21 14l-2-7h-2\"/>",
+  bebe: "<circle cx=\"12\" cy=\"13\" r=\"7\"/><path d=\"M9.5 12h.01M14.5 12h.01M10 15.5a3 3 0 0 0 4 0M12 6c0-2 1.5-3 3-3\"/>",
+  balao: "<path d=\"M12 15c-3.5 0-6-3-6-6.5a6 6 0 0 1 12 0C18 12 15.5 15 12 15zM12 15l-1 2h2zM12 17c0 2-2 2-2 4\"/>",
+  musica: "<path d=\"M9 18V5l11-2v13\"/><circle cx=\"6.5\" cy=\"18\" r=\"2.5\"/><circle cx=\"17.5\" cy=\"16\" r=\"2.5\"/>",
+  fone: "<path d=\"M4 15v-3a8 8 0 0 1 16 0v3\"/><rect x=\"3\" y=\"14\" width=\"4\" height=\"6\" rx=\"1.5\"/><rect x=\"17\" y=\"14\" width=\"4\" height=\"6\" rx=\"1.5\"/>",
+  camera: "<path d=\"M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z\"/><circle cx=\"12\" cy=\"13.5\" r=\"3.5\"/>",
+  bola: "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7.5l4 3-1.5 4.5h-5L8 10.5zM12 3v4.5M16 10.5h5M3 10.5h5M14.5 15l2.5 4M9.5 15 7 19\"/>",
+  trofeu: "<path d=\"M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9.5 17h5v4\"/>",
+  guarda_sol: "<path d=\"M3 11a9 9 0 0 1 18 0zM12 11v8a2 2 0 0 0 4 0M12 2v1\"/>",
+  mala: "<rect x=\"4\" y=\"7\" width=\"16\" height=\"13\" rx=\"2\"/><path d=\"M9 7V4h6v3M9 11v5M15 11v5\"/>",
+  mapa: "<path d=\"M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15\"/>",
+  globo: "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18\"/>",
+  dinheiro: "<rect x=\"2.5\" y=\"6\" width=\"19\" height=\"12\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2.5\"/><path d=\"M6 9.5v.01M18 14.5v.01\"/>",
+  cofre: "<rect x=\"3\" y=\"4\" width=\"18\" height=\"15\" rx=\"2\"/><circle cx=\"12\" cy=\"11.5\" r=\"3.5\"/><path d=\"M12 8v1M12 14v1M7 19v2M17 19v2\"/>",
+  carteira: "<path d=\"M19 7V5a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6\"/><path d=\"M16 13.5h.01\"/>",
+  queda: "<path d=\"M3 7l6 6 4-4 8 8M15 17h6v-6\"/>",
+  calculadora: "<rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"2\"/><path d=\"M8 7h8M8 11h.01M12 11h.01M16 11h.01M8 14.5h.01M12 14.5h.01M16 14.5h.01M8 18h.01M12 18h4\"/>",
+  balanca: "<path d=\"M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z\"/>",
+  cadeado: "<rect x=\"4.5\" y=\"11\" width=\"15\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 8 0v4M12 15v2\"/>",
+  nuvem: "<path d=\"M7 18a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.5 1.5A3.75 3.75 0 0 1 17.5 18z\"/>",
+  estrela: "<path d=\"m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z\"/>",
+  doacao: "<path d=\"M12 7.5C10.5 4.5 6.5 5 6.5 8c0 2.5 5.5 6 5.5 6s5.5-3.5 5.5-6c0-3-4-3.5-5.5-.5zM3 15h4v6H3M7 17h3l3 2h3l4-3\"/>"
 };
 const ROTULOS_ICONE = {
   troca: "transferência troca setas empréstimo",
@@ -992,7 +1041,53 @@ const ROTULOS_ICONE = {
   celular: "celular telefone",
   pontos: "outros",
   chave: "aluguel chave",
-  predio: "condomínio prédio apartamento"
+  predio: "condomínio prédio apartamento",
+  cafe: "café cafeteria padaria lanche",
+  cerveja: "bar cerveja bebida balada",
+  pizza: "pizza lanche delivery comida",
+  pao: "padaria pão café",
+  bolo: "aniversário bolo festa doce",
+  maca: "feira fruta hortifruti saudável",
+  bicicleta: "bicicleta bike ciclismo",
+  moto: "moto motocicleta entrega",
+  metro: "metrô trem transporte público",
+  lampada: "energia luz lâmpada elétrica",
+  gota: "água saneamento conta",
+  chama: "gás fogo botijão",
+  wifi: "internet wifi provedor",
+  telefone: "telefone fixo ligação operadora",
+  tv: "tv televisão canais assinatura",
+  sofa: "móveis sofá decoração casa",
+  cama: "cama hotel hospedagem quarto",
+  planta: "jardim planta floricultura",
+  martelo: "reforma obra construção material",
+  lavanderia: "lavanderia máquina lavar roupa",
+  dente: "dentista dente odontologia",
+  estetoscopio: "médico consulta plano saúde",
+  hospital: "hospital exame clínica emergência",
+  olho: "oftalmologista visão olho",
+  oculos: "ótica óculos lente",
+  bebe: "bebê filhos criança fralda",
+  balao: "brinquedo festa infantil balão",
+  musica: "música show spotify aula",
+  fone: "fone áudio podcast",
+  camera: "foto câmera fotografia",
+  bola: "futebol esporte bola quadra",
+  trofeu: "prêmio campeonato competição",
+  guarda_sol: "praia férias lazer verão",
+  mala: "bagagem mala viagem",
+  mapa: "passeio turismo mapa",
+  globo: "internacional exterior câmbio",
+  dinheiro: "dinheiro saque espécie",
+  cofre: "reserva cofrinho poupança",
+  carteira: "carteira saldo conta",
+  queda: "perda prejuízo juros queda",
+  calculadora: "contador contabilidade cálculo",
+  balanca: "advogado jurídico imposto justiça",
+  cadeado: "segurança senha alarme",
+  nuvem: "nuvem armazenamento backup",
+  estrela: "favorito premium destaque",
+  doacao: "doação caridade igreja dízimo"
 };
 
 /** Conteúdo do quadradinho da categoria (o quadrado colorido fica com quem chama). */
@@ -1104,4 +1199,27 @@ function lerCondicoes(caixa) {
 function frasesCondicoes(lista) {
   const nomes = Object.fromEntries(OPERADORES_COND);
   return (lista || []).map((c, i) => `${i ? `<b class="cond-k">${c.ligacao === "E" ? "E" : "OU"}</b> ` : ""}${nomes[c.operador] || "contém"} <span class="cond-t">“${esc(c.termo)}”</span>`).join(" ");
+}
+
+
+/** Seletor de categoria padrão: busca, pai como título de grupo (escolhível)
+ *  com as subcategorias embaixo, e o ícone de cada uma. Use em todo lugar que
+ *  escolhe categoria, no lugar do <select> cru. */
+function seletorCategoria(select, categorias, { vazio = "Escolher", valor = "", placeholder = "Buscar categoria…" } = {}) {
+  if (!select) return;
+  const porId = new Map((categorias || []).map(c => [String(c.id), c]));
+  // Filhas logo abaixo da mãe, mesmo que a lista venha em outra ordem.
+  const pais = (categorias || []).filter(c => !c.paiId || !porId.has(String(c.paiId)));
+  const ordem = pais.flatMap(p => [p, ...(categorias || []).filter(c => String(c.paiId) === String(p.id))]);
+  select.innerHTML = (vazio != null ? [`<option value="">${esc(vazio)}</option>`] : [])
+    .concat(ordem.map(c => {
+      // Título de grupo só para quem tem filhas na lista; lista só de pais fica plana.
+      const grupo = !(c.paiId && porId.has(String(c.paiId))) && ordem.some(f => String(f.paiId) === String(c.id));
+      return `<option value="${esc(c.id)}" ${grupo ? 'data-grupo="1"' : ""}>${esc(c.nome)}</option>`;
+    })).join("");
+  selectComBusca(select, { placeholder, iconeDe: v => {
+    const c = porId.get(String(v));
+    return c ? simboloCategoria(c, 14) : "";
+  } });
+  select.value = valor || "";
 }

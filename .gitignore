@@ -22,3 +22,9 @@ __pycache__/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Relatórios gerados pelo analista (contêm dados financeiros)
+relatorios/
+
+# Configuração local do Claude Code (permissões e agentes desta máquina)
+.claude/

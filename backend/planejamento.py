@@ -478,10 +478,12 @@ def _parcelamentos(corrente: str) -> dict[str, Any]:
                                    "total": int(i["parcelaTotal"]), "descricao": i["descricao"],
                                    "cartao": i.get("cartaoId") or conta_cartao.get(conta, conta)})
     competencia = ciclos.expressao_competencia("t", None)
-    reais = []
+    reais, nomes = [], {}
     with fin.connect() as conn:
         for l in conn.execute(f"""
             SELECT t.conta_id, t.descricao, t.valor, t.parcela_numero, t.parcela_total,
+                   (SELECT a.descricao_manual FROM extrato_ajustes a
+                     WHERE a.transacao_id = t.transacao_id) AS descricao_manual,
                    SUBSTR(JSON_EXTRACT(t.raw_json, '$.creditCardMetadata.purchaseDate'), 1, 10) AS compra,
                    COALESCE(JSON_EXTRACT(t.raw_json, '$.creditCardMetadata.cardNumber'), '') AS numero_cartao,
                    COALESCE((SELECT f.competencia FROM pluggy_faturas f
@@ -491,7 +493,12 @@ def _parcelamentos(corrente: str) -> dict[str, Any]:
             WHERE t.tipo = 'DEBIT' AND t.parcela_total > 1 AND t.parcela_numero IS NOT NULL
               -- Parcela tirada dos cálculos (compra estornada) não é compromisso.
               AND NOT EXISTS (SELECT 1 FROM extrato_ajustes a
-                               WHERE a.transacao_id = t.transacao_id AND a.calculo_override = 0)"""):
+                               WHERE a.transacao_id = t.transacao_id AND a.calculo_override = 0)
+            ORDER BY t.parcela_numero"""):
+            # Nome editado numa parcela vale para a compra inteira (reais e
+            # projetadas), mesmo que essa parcela já esteja fora da janela.
+            if (l["descricao_manual"] or "").strip():
+                nomes["|".join(str(p) for p in px.chave_compra(l))] = l["descricao_manual"].strip()
             if not l["mes"] or l["mes"] < meses[0] or l["conta_id"] not in conta_cartao:
                 continue
             reais.append({"compra": "|".join(str(p) for p in px.chave_compra(l)), "mes": l["mes"],
@@ -499,6 +506,9 @@ def _parcelamentos(corrente: str) -> dict[str, Any]:
                           "total": int(l["parcela_total"]),
                           "descricao": re.sub(r"\s+", " ", re.sub(r"\d+\s*/\s*\d+", "", l["descricao"] or "")).strip(),
                           "cartao": conta_cartao[l["conta_id"]]})
+    for item in reais + projetadas:
+        if item["compra"] in nomes:
+            item["descricao"] = nomes[item["compra"]]
     agenda = agenda_parcelas(reais, projetadas, meses)
     usados = {c["cartao"] for c in agenda["compras"]}
     return {**agenda, "cartoes": [c for c in cartoes.values() if c["id"] in usados]}

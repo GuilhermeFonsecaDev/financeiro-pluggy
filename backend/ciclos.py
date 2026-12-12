@@ -56,9 +56,13 @@ CREATE INDEX IF NOT EXISTS idx_ciclos_janela
   ON pluggy_ciclos (conta_id, inicio, fim);
 
 CREATE TABLE IF NOT EXISTS pluggy_cartao_previsao (
-  conta_id  TEXT PRIMARY KEY,
-  acertos   INTEGER NOT NULL,   -- faturas fechadas que a regra reproduz
-  amostras  INTEGER NOT NULL
+  conta_id   TEXT PRIMARY KEY,
+  acertos    INTEGER NOT NULL,   -- faturas fechadas que a regra reproduz
+  amostras   INTEGER NOT NULL,
+  -- Data (AAAA-MM-DD) a partir da qual a previsao do conector passou a ser o
+  -- mes da FATURA (vencimento), nao o do fechamento; '' = nunca. O conector
+  -- ja trocou o significado do campo sem aviso.
+  vencimento TEXT NOT NULL DEFAULT ''
 );
 """
 
@@ -207,7 +211,7 @@ def reconstruir(conn: sqlite3.Connection) -> int:
                       {"conta_id", "inicio", "fim", "competencia",
                        "fatura_id", "origem"})
     _garantir_formato(conn, "pluggy_cartao_previsao",
-                      {"conta_id", "acertos", "amostras"})
+                      {"conta_id", "acertos", "amostras", "vencimento"})
     conn.executescript(TABELA)
     conn.execute("DELETE FROM pluggy_ciclos")
     conn.execute("DELETE FROM pluggy_cartao_previsao")
@@ -218,12 +222,13 @@ def reconstruir(conn: sqlite3.Connection) -> int:
     for conta in contas:
         conta_id = conta["conta_id"]
         medida = _confiabilidade_previsao(conn, conta_id)
-        if medida is not None:
-            acertos, amostras = medida
+        vencimento = _previsao_e_vencimento(conn, conta_id)
+        if medida is not None or vencimento:
+            acertos, amostras = medida or (0, 0)
             conn.execute(
                 "INSERT OR REPLACE INTO pluggy_cartao_previsao "
-                "  (conta_id, acertos, amostras) VALUES (?, ?, ?)",
-                (conta_id, acertos, amostras),
+                "  (conta_id, acertos, amostras, vencimento) VALUES (?, ?, ?, ?)",
+                (conta_id, acertos, amostras, vencimento),
             )
         for ciclo in ciclos_do_cartao(conn, conta_id):
             conn.execute(
@@ -373,6 +378,43 @@ def _confiabilidade_previsao(conn: sqlite3.Connection,
     return acertos, len(linhas)
 
 
+def _previsao_e_vencimento(conn: sqlite3.Connection, conta_id: str) -> str:
+    """Desde quando a previsao do conector aponta o mes da FATURA ('' = nunca).
+
+    Por muito tempo o campo trazia o mes do FECHAMENTO (ver
+    _confiabilidade_previsao). Num cartao que fecha dia 30 e vence dia 7 o
+    conector passou, de uma fatura para a outra, a mandar o mes do
+    VENCIMENTO -- e a leitura antiga empurrava as compras perto do fechamento
+    uma fatura para a frente.
+
+    Olha as faturas fechadas em que fechamento e vencimento caem em meses
+    diferentes (so ali os dois significados se distinguem), da mais recente
+    para tras, enquanto 80% das previsoes baterem com a competencia. Devolve a
+    data da primeira compra que ja veio no significado novo: o que veio antes
+    continua lido do jeito antigo.
+    """
+    faturas = conn.execute(
+        """
+        SELECT fatura_id, competencia FROM pluggy_faturas
+         WHERE conta_id = ? AND fatura_id <> '' AND fechamento <> ''
+           AND SUBSTR(fechamento, 1, 7) <> competencia
+         ORDER BY competencia DESC
+        """, (conta_id,)).fetchall()
+    desde = ""
+    for f in faturas:
+        linhas = conn.execute(
+            "SELECT SUBSTR(data, 1, 10), SUBSTR(JSON_EXTRACT(raw_json, "
+            "'$.creditCardMetadata.billForecastDate'), 1, 7) "
+            "  FROM pluggy_transacoes WHERE conta_id = ? AND fatura_id = ? "
+            "   AND JSON_EXTRACT(raw_json, '$.creditCardMetadata.billForecastDate') "
+            "       GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]*'", (conta_id, f["fatura_id"])).fetchall()
+        iguais = [d for d, previsao in linhas if previsao == f["competencia"]]
+        if len(linhas) < AMOSTRA_MINIMA or len(iguais) / len(linhas) < 0.8:
+            break
+        desde = min(iguais)
+    return desde
+
+
 def _competencia_pela_previsao(fechamentos: list[tuple[str, str]],
                                previsao: str, dia: str) -> str | None:
     """A competencia que a previsao do conector aponta, resolvida pela data."""
@@ -433,7 +475,17 @@ def expressao_competencia(t: str = "t", a: str | None = "a") -> str:
                      f"'-01', '-' || {desloc} || ' months'))")
     perto = (f"EXISTS (SELECT 1 FROM pluggy_ciclos z WHERE z.conta_id = {conta}"
              f" AND ABS(JULIANDAY({dia}) - JULIANDAY(z.fim)) <= {DIAS_FRONTEIRA})")
-    pela_previsao = f"""(SELECT CASE
+    # Previsao ja no significado de vencimento: e a propria competencia.
+    # So para compra a partir da troca, e so se a fatura apontada ainda nao
+    # tinha fechado na data da compra -- previsao que nao faz sentido no
+    # significado novo cai na leitura antiga.
+    pelo_vencimento = f"""(SELECT y.competencia FROM pluggy_ciclos y
+        WHERE y.conta_id = {conta} AND y.competencia = {previsao_base}
+          AND SUBSTR(y.fim, 1, 10) >= {dia} LIMIT 1)"""
+    vencimento = (f"EXISTS (SELECT 1 FROM pluggy_cartao_previsao v"
+                  f" WHERE v.conta_id = {conta} AND v.vencimento <> ''"
+                  f" AND {dia} >= v.vencimento)")
+    pela_previsao_fech = f"""(SELECT CASE
                 WHEN {dia} > x.fim
                   -- compra DEPOIS do fechamento: proximo ciclo
                   THEN (SELECT y.competencia FROM pluggy_ciclos y
@@ -445,6 +497,8 @@ def expressao_competencia(t: str = "t", a: str | None = "a") -> str:
         WHERE x.conta_id = {conta}
           AND SUBSTR(x.fim, 1, 7) = {previsao_base}
         ORDER BY x.fim LIMIT 1)"""
+    pela_previsao = (f"(CASE WHEN {vencimento} THEN COALESCE({pelo_vencimento}, "
+                     f"{pela_previsao_fech}) ELSE {pela_previsao_fech} END)")
     pela_janela = f"""(SELECT w.competencia FROM pluggy_ciclos w
         WHERE w.conta_id = {conta}
           AND w.inicio <= {dia} AND w.fim > {dia}

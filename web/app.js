@@ -493,6 +493,8 @@ function campoMesTodos(raiz = document) {
  * texto (o impeccable condena glifos Unicode como ícone: cada um vem de uma
  * fonte, com peso e alinhamento diferentes). `icone(nome)` devolve o <svg>. */
 const ICONES = {
+  lista: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+  kanban: '<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/>',
   painel: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
   calendario: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M9 15.5l2 2 4-4"/>',
   transacoes: '<path d="M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7"/>',
@@ -528,6 +530,7 @@ function icone(nome, tamanho = 16) {
 const PAGINAS = [
   { href: "visao_geral.html", ic: "painel", nome: "Visão Geral" },
   { href: "contas_fixas2.html", ic: "calendario", nome: "Contas Fixas" },
+  { href: "contas_fixas_kb.html", ic: "calendario", nome: "Contas Fixas KB" },
   { href: "transacoes.html", ic: "transacoes", nome: "Transações" },
   { href: "categorias.html", ic: "categorias", nome: "Categorias" },
   { href: "cartoes_pluggy.html", ic: "cartao", nome: "Cartões e Contas" },

@@ -1,0 +1,127 @@
+/* Contas Fixas KB: só a lista em kanban (o resto é contas_fixas2). */
+body.modo-kanban .cabec.colunas { display: none; }
+#lista .kb-board { display: grid; grid-template-columns: 1fr 1fr .85fr; gap: 12px; align-items: start; }
+.kb-col { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; min-width: 0; }
+.kb-colh { display: flex; align-items: baseline; gap: 8px; padding: 2px 4px 10px; }
+.kb-colh i { width: 8px; height: 8px; border-radius: 50%; align-self: center; flex: none; }
+.kb-colh b { font-size: 13.5px; }
+.kb-colh .n { color: var(--text-3); font-size: 12px; }
+.kb-colh .tot { margin-left: auto; color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kb-cards { display: flex; flex-direction: column; gap: 8px; }
+.kb-vazio { color: var(--text-3); font-size: 12.5px; text-align: center; padding: 14px 0; border: 1px dashed var(--line-forte); border-radius: 9px; }
+
+.kb-card { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px 10px; position: relative;
+  transition: border-color var(--mov-rapido, .15s) ease; }
+.kb-card:hover { border-color: var(--line-forte); }
+.kb-card.pago { opacity: .82; }
+.kb-card.pago:hover, .kb-card.aberto { opacity: 1; }
+
+.kb-head { display: flex; align-items: flex-start; gap: 8px; }
+.kb-nome { flex: 1; min-width: 0; font-weight: 600; font-size: 13.5px; line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.kb-sel input { margin: 2px 0 0; }
+.kb-acoes { gap: 4px; }
+.kb-acoes .icone { width: 26px; height: 26px; min-height: 0; padding: 0; }
+.kb-head .selo-pago { flex: none; width: 22px; height: 22px; min-height: 0; padding: 0; }
+
+.kb-meta { display: flex; align-items: center; gap: 10px; margin-top: 3px; font-size: 12px; color: var(--text-3); }
+.kb-forma { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: var(--text-3); font: inherit;
+  padding: 0; min-height: 0; cursor: pointer; box-shadow: none; }
+.kb-forma:hover, .kb-forma:focus { color: var(--text); outline: none; }
+.kb-prazo.atraso { color: var(--vermelho); }
+.kb-prazo.hoje { color: var(--laranja); }
+
+.kb-fim { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.kb-val { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.kb-desc { display: inline-flex; align-items: center; gap: 5px; height: 22px; min-height: 0; padding: 0 6px 0 8px; border: 0; border-radius: 6px;
+  background: var(--surface-3); color: var(--text-2); font-size: 12px; font-weight: 500; }
+.kb-desc .icone-svg { transform: rotate(90deg); color: var(--text-3); transition: transform var(--mov-rapido, .15s) ease; }
+.kb-desc:hover { color: var(--text); background: var(--surface-3); }
+.kb-desc.on { background: color-mix(in srgb, var(--azul) 14%, transparent); color: #8cc0f5; }
+.kb-desc.on .icone-svg { transform: rotate(-90deg); color: #8cc0f5; }
+.kb-tag { margin-left: auto; min-height: 0; padding: 0; border: 0; background: none; font-size: 11.5px; color: var(--text-3); font-weight: 400; }
+.kb-tag:hover { color: var(--text); background: none; }
+
+.kb-recibo { margin-top: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+  font-size: 12px; display: grid; grid-template-columns: 1fr auto; row-gap: 5px; align-items: center; }
+.kb-recibo > span { color: var(--text-3); }
+.kb-recibo small { color: var(--text-3); font-size: 11px; margin-left: 4px; }
+.kb-recibo b { font-weight: 500; color: var(--text-2); text-align: right; font-variant-numeric: tabular-nums; }
+.kb-recibo .tot { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 2px; color: var(--text); }
+.kb-recibo b.tot { color: var(--text); font-weight: 600; }
+.kb-bruto { justify-self: end; max-width: 130px; }
+.kb-bruto input { text-align: right; }
+.kb-dnome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kb-dval { display: inline-flex; align-items: center; gap: 2px; justify-self: end; }
+.kb-recibo .dinheiro-input { max-width: 118px; min-height: 0; height: 26px; padding: 0 8px; }
+.kb-recibo .dinheiro-input input { text-align: right; min-height: 0; height: 24px; font-size: 12px; padding: 0; }
+.kb-tira { width: 22px; height: 22px; min-height: 0; padding: 0; color: var(--text-3); }
+.kb-add { grid-column: 1 / -1; justify-self: start; min-height: 0; padding: 2px 0; border: 0; background: none; color: var(--azul); font-size: 12px; }
+.kb-add:hover { background: none; text-decoration: underline; }
+
+/* Arrastar entre colunas */
+.kb-card[draggable="true"] { cursor: grab; }
+.kb-card[draggable="true"]:active { cursor: grabbing; }
+.kb-col.kb-alvo { border-color: var(--azul); background: color-mix(in srgb, var(--azul) 6%, var(--surface)); }
+.kb-card input, .kb-card select { cursor: auto; }
+
+/* Forma de pagamento como etiqueta na cor do cartão (mesma da tabela), compacta. */
+.kb-meta .kb-forma.tag-forma { width: auto; min-width: 0; field-sizing: content; height: 20px; min-height: 0; padding: 0 8px; border-radius: 6px;
+  font-size: 11px; font-weight: 600; text-align: center; text-align-last: center;
+  border: 1px solid color-mix(in srgb, var(--cor) 45%, transparent);
+  background: color-mix(in srgb, var(--cor) 14%, transparent);
+  color: color-mix(in srgb, var(--cor) 60%, #fff); }
+.kb-meta .kb-forma.tag-forma:hover { background: color-mix(in srgb, var(--cor) 22%, transparent); }
+.kb-meta .kb-forma.tag-forma option { background: var(--surface-2); color: var(--text); }
+
+/* ------------------------------------------------ movimento (tokens --mov-*) */
+.kb-card { transition: border-color var(--mov-rapido) ease, box-shadow var(--mov-medio) var(--mov-suave),
+  transform var(--mov-medio) var(--mov-suave), opacity var(--mov-medio) ease; will-change: transform; }
+.kb-card:hover { transform: translateY(-1px); box-shadow: 0 6px 16px -10px rgba(0,0,0,.7); }
+.kb-card.aberto:hover { transform: none; }
+
+/* Caixinha de seleção: abre espaço deslizando, sem pular o nome. */
+.kb-sel { display: inline-flex; width: 0; opacity: 0; overflow: hidden; margin-right: -8px;
+  transition: width var(--mov-medio) var(--mov-suave), opacity var(--mov-rapido) ease, margin var(--mov-medio) var(--mov-suave); }
+.kb-card:hover .kb-sel, .kb-sel:has(input:checked) { width: 16px; opacity: 1; margin-right: 0; }
+
+/* Ações: entram por cima do selo, com fade e um leve deslize. */
+.kb-head { position: relative; }
+.kb-acoes { display: inline-flex; position: absolute; right: 0; top: -2px; opacity: 0; transform: translateX(4px);
+  pointer-events: none; transition: opacity var(--mov-rapido) ease, transform var(--mov-medio) var(--mov-suave); }
+.kb-card:hover .kb-acoes, .kb-card:focus-within .kb-acoes { opacity: 1; transform: none; pointer-events: auto; }
+.kb-head .selo-pago { transition: opacity var(--mov-rapido) ease, transform var(--mov-medio) var(--mov-mola), background-color var(--mov-rapido) ease; }
+.kb-card:hover .kb-head .selo-pago, .kb-card:focus-within .kb-head .selo-pago { opacity: 0; transform: scale(.85); pointer-events: none; }
+
+/* Recibo: abre descendo; a seta gira. */
+@keyframes kb-abrir { from { opacity: 0; transform: translateY(-4px); clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+.kb-recibo { animation: kb-abrir 320ms var(--mov-suave); }
+@keyframes kb-girar { from { transform: rotate(90deg); } to { transform: rotate(-90deg); } }
+.kb-desc.on .icone-svg { animation: kb-girar 280ms var(--mov-suave); }
+
+/* Pousou em outra coluna: um brilho de borda que some. */
+@keyframes kb-pousar { from { border-color: var(--azul); box-shadow: 0 0 0 3px color-mix(in srgb, var(--azul) 25%, transparent); } }
+.kb-card.kb-pousou { animation: kb-pousar 1200ms ease-out 300ms backwards; }
+
+/* Arrasto */
+.kb-card.arrastando { opacity: .4; transform: scale(.98); box-shadow: none; }
+.kb-col { transition: border-color var(--mov-rapido) ease, background-color var(--mov-medio) ease; }
+.kb-col.kb-alvo .kb-cards { padding-bottom: 54px; transition: padding var(--mov-medio) var(--mov-suave); }
+.kb-cards { transition: padding var(--mov-medio) var(--mov-suave); }
+.kb-desc, .kb-tag, .kb-forma { transition: background-color var(--mov-rapido) ease, color var(--mov-rapido) ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kb-card, .kb-card:hover, .kb-card.arrastando { transform: none; }
+  .kb-acoes, .kb-head .selo-pago { transform: none !important; }
+  .kb-recibo { animation: none; }
+  .kb-desc.on .icone-svg { animation: none; }
+}
+
+.kb-val, .kb-desc, .kb-tag { white-space: nowrap; }
+.kb-fim { flex-wrap: nowrap; min-width: 0; }
+
+.kb-card.kb-indo { opacity: .55; }
+
+/* Chave Kanban | Lista */
+.kb-modo button { display: inline-flex; align-items: center; justify-content: center; padding-left: 9px; padding-right: 9px; }
+.kb-modo button .icone-svg { opacity: .85; }
